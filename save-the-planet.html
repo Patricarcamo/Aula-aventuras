@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Save the Planet · Aula de Aventuras</title>
+<style>body{margin:0;padding:clamp(.75rem,4vw,2rem);background:#eff8f2;color:#123629;font:1.15rem/1.5 system-ui}main{max-width:48rem;margin:auto}section{background:white;padding:1rem;margin-top:1rem;border-radius:1rem}nav,.row{display:flex;flex-wrap:wrap;gap:.5rem}button,input{font:inherit;min-height:48px}button{cursor:pointer;padding:.35rem .75rem;border:2px solid #216343;background:white;color:#123629;border-radius:.6rem}button[aria-pressed=true],.primary{background:#216343;color:white}button:disabled{cursor:default}input{box-sizing:border-box;width:min(100%,26rem);padding:.5rem;border:2px solid #47745e;border-radius:.5rem}dt{font-weight:750;margin-top:1rem}dd{margin-left:0}dd button{margin:.25rem 0}:focus-visible{outline:3px solid #912458;outline-offset:3px}</style>
+<main><a href="./index.html">← Aula de Aventuras</a><h1>🌍 Save the Planet</h1>
+<p>3.º de Primaria · Inglés</p><p>Aprende seis palabras sobre el planeta. Practica a tu ritmo y haz el simulacro cuando estés listo.</p>
+<nav aria-label="Elige una misión">
+<button type="button" data-mode="learn">1 · Descubro</button>
+<button type="button" data-mode="choose">2 · Elijo</button>
+<button type="button" data-mode="fill">3 · Completo</button>
+<button type="button" data-mode="english">4 · Escribo en inglés</button>
+<button type="button" data-mode="test">5 · Simulacro</button>
+</nav>
+<section id="stage" aria-labelledby="heading"></section>
+<script>
+const W=[
+['food','comida',['alimentos','alimento'],'🍎'],
+['water','agua',[],'💧'],
+['land','tierra',[],'🌱'],
+['raw materials','materias primas',[],'🪵'],
+['well-being','bienestar',[],'😊'],
+['environment','medio ambiente',[],'🌍']
+];
+const modes={learn:'Descubro las palabras',choose:'Elijo la traducción',fill:'Completo las letras',english:'Escribo en inglés',test:'Simulacro: escribo en español'};
+const norm=s=>s.trim().toLowerCase().replace(/[‐‑‒–—−]/g,'-').replace(/\s+/g,' ');
+const grade=(mode,w,a,fragment)=>mode==='test'||mode==='choose'?[w[1],...w[2]].includes(norm(a)):norm(a)===(mode==='fill'?fragment:w[0]);
+const shuffle=data=>{const a=[...data];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const el=id=>document.getElementById(id);
+let mode='learn', order=[], index=0, results=[], attempts=0, aided=false, locked=false;
+const live=t=>el('feedback').textContent=t;
+function speak(word){
+if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){
+live('El audio no está disponible.');return;
+}
+speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(word);u.lang='en-GB';u.rate=.8;
+u.onerror=()=>live('No se pudo reproducir el audio.');speechSynthesis.speak(u);
+}
+function chooseMode(m,focus=true){
+if('speechSynthesis' in window)speechSynthesis.cancel();
+mode=m;order=shuffle(W);index=0;results=[];
+document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===m)));draw(focus);
+}
+function draw(focus=true){
+el('stage').innerHTML='<h2 id="heading" tabindex="-1">'+modes[mode]+'</h2><div id="body"></div><p id="feedback" role="status" aria-live="polite"></p>';
+const body=el('body');
+if(mode==='learn'){
+body.innerHTML='<dl>'+W.map(([en,es,other,icon],i)=>'<dt><span aria-hidden="true">'+icon+'</span> <span lang="en">'+en+'</span></dt><dd>'+es+(i===0?' / alimentos':'')+' · <button type="button" data-word="'+i+'">🔊 Escuchar <span lang="en">'+en+'</span></button></dd>').join('')+'</dl>';
+body.querySelectorAll('button').forEach(b=>b.onclick=()=>speak(W[+b.dataset.word][0]));if(focus)el('heading').focus();return;
+}
+if(index===order.length){
+const first=results.filter(r=>r.ok&&!r.aided).length;
+el('heading').textContent='¡Misión terminada!';
+body.innerHTML='<p><strong>'+first+' de '+order.length+'</strong> a la primera y sin ayuda adicional en esta misión.</p><ul>'+results.map(r=>'<li><span lang="en">'+r.w[0]+'</span> — '+r.w[1]+': '+(!r.ok?'para repasar':r.aided?'con práctica o ayuda':'a la primera')+'</li>').join('')+'</ul><button id="restart">Repetir misión</button>';
+el('restart').onclick=()=>chooseMode(mode);if(focus)el('heading').focus();return;
+}
+const w=order[index], [en,es,,icon]=w, p=en.slice(1).search(/[a-z]/)+1;
+const fragment=en[p];let prompt=mode==='choose'||mode==='test'?'<span lang="en">'+en+'</span>':es;
+if(mode==='fill')prompt+=' · <span lang="en" aria-label="'+en.slice(0,p)+' hueco '+en.slice(p+1)+'">'+en.slice(0,p)+'_'+en.slice(p+1)+'</span>';
+attempts=0;aided=false;locked=false;
+body.innerHTML='<p>Palabra '+(index+1)+' de '+order.length+'</p><p><strong>'+((mode==='fill'||mode==='choose')?'<span aria-hidden="true">'+icon+'</span> ':'')+prompt+'</strong></p>';
+if(mode==='choose'){
+const distract=shuffle(W.filter(x=>x!==w)).slice(0,2);
+body.insertAdjacentHTML('beforeend','<div class="row">'+shuffle([w,...distract]).map(x=>'<button data-answer="'+x[1]+'">'+x[1]+'</button>').join('')+'</div>');
+body.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>check(b.dataset.answer));
+} else {
+const label=mode==='test'?'Escribe en español':mode==='fill'?'Escribe la letra que falta':'Escribe la palabra en inglés';
+body.insertAdjacentHTML('beforeend','<form id="form"><label for="answer">'+label+'</label><p><input id="answer" '+(mode==='fill'?'maxlength="1" ':'')+'autocomplete="off" autocapitalize="off" spellcheck="false"></p><button class="primary">'+(mode==='test'?'Registrar respuesta':'Comprobar')+'</button></form>');
+el('form').onsubmit=e=>{e.preventDefault();check(el('answer').value)};
+}
+if(mode!=='test'){
+body.insertAdjacentHTML('beforeend','<p class="row"><button id="listen">🔊 Escuchar en inglés</button><button id="hint">💡 Pista</button></p>');
+el('listen').onclick=()=>{aided=true;speak(en)};
+el('hint').onclick=()=>{aided=true;live(mode==='choose'?'Empieza por «'+es[0]+'».':mode==='fill'?'La letra es «'+fragment+'».':'Empieza por «'+en[0]+'». Conserva el guion y los espacios.')};
+}
+body.insertAdjacentHTML('beforeend','<p class="row"><button id="skip">'+(mode==='test'?'Dejar en blanco':'Pasar y repasar después')+'</button><button id="next" class="primary" hidden>Continuar →</button></p>');
+el('skip').onclick=()=>finish(false);el('next').onclick=()=>{index++;draw()};if(focus)el('heading').focus();
+function check(a){
+if(locked||!norm(a))return;const ok=grade(mode,w,a,fragment);attempts++;
+if(ok||mode==='test')finish(ok);
+else live('Aún no. Puedes probar otra vez o pasar y repasar al final.');
+}
+function finish(ok){
+if(locked)return;locked=true;results.push({w,ok,aided:aided||attempts>1});
+body.querySelectorAll('button,input').forEach(b=>{if(b.id!=='next')b.disabled=true});
+live(mode==='test'?'Respuesta registrada. Verás el resultado al terminar.':ok?'¡Correcto!':'La dejamos para el repaso final.');
+el('next').hidden=false;el('next').focus();
+}
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>chooseMode(b.dataset.mode));
+chooseMode('learn',false);
+</script></main></html>
